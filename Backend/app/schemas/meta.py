@@ -48,11 +48,20 @@ class AnalyticsSummaryOut(BaseModel):
     attack_type_breakdown: Dict[str, int]
     timeline: List[Dict[str, Any]]
 
+class LLMModelItem(BaseModel):
+    id: str
+    name: str
+    category: str = "Best Overall"  # "Best Overall", "Fast & Economical", "Advanced Reasoning"
+    context_window: Optional[int] = None
+    description: Optional[str] = None
+    is_recommended: bool = False
+
 class LLMProviderInfo(BaseModel):
     id: str
     name: str
     default_model: str
     models: List[str]
+    model_items: Optional[List[LLMModelItem]] = None
     requires_key: bool
     base_url: Optional[str] = None
     description: str
@@ -62,15 +71,19 @@ class LLMCredentialCreate(BaseModel):
     model_name: str
     api_key: Optional[str] = ""
     base_url: Optional[str] = None
-    is_active: Optional[bool] = True
+    is_active: Optional[bool] = False
 
 class LLMCredentialOut(BaseModel):
     credential_id: str
     provider: str
     model_name: str
     masked_key: str
+    is_configured: bool = False
     base_url: Optional[str] = None
     is_active: bool
+    connection_status: Optional[str] = "untested"
+    last_tested_at: Optional[datetime] = None
+    latency_ms: Optional[int] = None
     created_at: datetime
     updated_at: datetime
 
@@ -89,5 +102,17 @@ class LLMTestResponse(BaseModel):
     model: str
     latency_ms: Optional[int] = None
     response: Optional[str] = None
+    json_supported: Optional[bool] = False
     error: Optional[str] = None
+
+class LLMDiscoverRequest(BaseModel):
+    provider: str
+    api_key: Optional[str] = ""
+    base_url: Optional[str] = None
+
+class LLMDiscoverResponse(BaseModel):
+    provider: str
+    models: List[LLMModelItem]
+    count: int
+    cached: bool = False
 

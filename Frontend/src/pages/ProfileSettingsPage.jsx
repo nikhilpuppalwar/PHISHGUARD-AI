@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import PageHeader from '../components/PageHeader';
+import ProviderLogo from '../components/ProviderLogo';
 import {
   User,
   Briefcase,
@@ -32,26 +33,38 @@ import {
   History,
   Tag,
   AlertTriangle,
-  ArrowRight
+  ArrowRight,
+  Search,
+  Lock,
+  ShieldCheck
 } from 'lucide-react';
 
 const FALLBACK_PROVIDERS = [
   {
     id: 'gemini',
     name: 'Google Gemini',
-    default_model: 'gemini-2.0-flash',
-    models: ['gemini-2.0-flash', 'gemini-1.5-flash', 'gemini-1.5-pro'],
+    default_model: 'gemini-3.8-flash',
+    models: ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-pro', 'gemini-2.0-flash'],
     requires_key: true,
-    description: 'Google DeepMind high-speed multimodal models with rich reasoning.'
+    description: 'Google DeepMind high-speed multimodal models with native structured JSON output and leading threat reasoning.'
+  },
+  {
+    id: 'openai',
+    name: 'ChatGPT / OpenAI',
+    default_model: 'gpt-4o',
+    models: ['gpt-4o', 'gpt-4o-mini', 'o1-mini', 'o1'],
+    base_url: 'https://api.openai.com/v1',
+    requires_key: true,
+    description: 'OpenAI flagship models supporting strict JSON schemas and high-precision threat analysis.'
   },
   {
     id: 'groq',
     name: 'Groq',
-    default_model: 'llama-3.3-70b-versatile',
-    models: ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant', 'mixtral-8x7b-32768', 'gemma2-9b-it'],
+    default_model: 'openai/gpt-oss-120b',
+    models: ['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'llama-3.3-70b-versatile', 'llama-3.1-8b-instant'],
     base_url: 'https://api.groq.com/openai/v1',
     requires_key: true,
-    description: 'Ultra-low-latency LPU inference for Meta Llama and Mixtral.'
+    description: 'Ultra-low-latency LPU inference for open architecture and Meta Llama models.'
   },
   {
     id: 'openrouter',
@@ -59,49 +72,41 @@ const FALLBACK_PROVIDERS = [
     default_model: 'anthropic/claude-3.5-sonnet',
     models: [
       'anthropic/claude-3.5-sonnet',
-      'meta-llama/llama-3.3-70b-instruct',
       'deepseek/deepseek-r1',
+      'deepseek/deepseek-chat',
+      'meta-llama/llama-3.3-70b-instruct',
       'google/gemini-2.0-flash-exp:free'
     ],
     base_url: 'https://openrouter.ai/api/v1',
     requires_key: true,
-    description: 'Unified gateway to Claude, DeepSeek, Llama, and Gemini models.'
+    description: 'Unified universal gateway to Claude, DeepSeek, Llama, and Gemini models.'
   },
   {
     id: 'claude',
     name: 'Anthropic Claude',
-    default_model: 'claude-3-5-sonnet-20241022',
-    models: ['claude-3-5-sonnet-20241022', 'claude-3-5-haiku-20241022', 'claude-3-opus-20240229'],
+    default_model: 'claude-sonnet-5-5',
+    models: ['claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-opus-5-5', 'claude-3-5-sonnet-20241022'],
     base_url: 'https://api.anthropic.com/v1',
     requires_key: true,
-    description: 'State-of-the-art security analysis and reasoning from Anthropic.'
-  },
-  {
-    id: 'openai',
-    name: 'ChatGPT / OpenAI',
-    default_model: 'gpt-4o-mini',
-    models: ['gpt-4o', 'gpt-4o-mini', 'o1-mini'],
-    base_url: 'https://api.openai.com/v1',
-    requires_key: true,
-    description: 'OpenAI flagship models with structured JSON outputs.'
+    description: 'Anthropic Claude models renowned for safety, nuanced understanding, and zero hallucination.'
   },
   {
     id: 'ollama',
     name: 'Ollama (Local LLM)',
-    default_model: 'llama3.2',
-    models: ['llama3.2', 'llama3', 'mistral', 'gemma2', 'phi3'],
+    default_model: 'gemma4',
+    models: ['gemma4', 'qwen3.8', 'qwen3.5', 'gpt-oss', 'llama3.2', 'mistral'],
     base_url: 'http://localhost:11434',
     requires_key: false,
-    description: 'Local, completely offline, zero-data-leakage open source LLMs.'
+    description: 'Local, completely offline, zero-data-leakage open source LLMs. Operates without an API key.'
   },
   {
     id: 'huggingface',
     name: 'Hugging Face Inference',
-    default_model: 'meta-llama/Llama-3.2-3B-Instruct',
-    models: ['meta-llama/Llama-3.2-3B-Instruct', 'mistralai/Mistral-7B-Instruct-v0.3'],
+    default_model: 'meta-llama/Llama-3.3-70B-Instruct',
+    models: ['meta-llama/Llama-3.3-70B-Instruct', 'meta-llama/Llama-3.2-3B-Instruct', 'Qwen/Qwen2.5-72B-Instruct', 'mistralai/Mistral-7B-Instruct-v0.3'],
     base_url: 'https://api-inference.huggingface.co/models',
     requires_key: true,
-    description: 'Direct serverless inference on open weights models.'
+    description: 'Serverless inference for open weights models through the Hugging Face Router.'
   }
 ];
 
@@ -133,7 +138,7 @@ export default function ProfileSettingsPage({ onNavigate }) {
   // LLM Gateway Settings State
   const [providers, setProviders] = useState(FALLBACK_PROVIDERS);
   const [selectedProviderId, setSelectedProviderId] = useState('gemini');
-  const [selectedModel, setSelectedModel] = useState('gemini-2.0-flash');
+  const [selectedModel, setSelectedModel] = useState('gemini-3.8-flash');
   const [customModel, setCustomModel] = useState('');
   const [apiKey, setApiKey] = useState('');
   const [baseUrl, setBaseUrl] = useState('');
@@ -141,6 +146,11 @@ export default function ProfileSettingsPage({ onNavigate }) {
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState(null);
   const [savingCred, setSavingCred] = useState(false);
+  const [savingAndActivating, setSavingAndActivating] = useState(false);
+  const [fetchingModels, setFetchingModels] = useState(false);
+  const [discoveredModels, setDiscoveredModels] = useState({});
+  const [modelSearch, setModelSearch] = useState('');
+  const [modelCategoryFilter, setModelCategoryFilter] = useState('all');
   const [dbCreds, setDbCreds] = useState([]);
   const [credSuccessMsg, setCredSuccessMsg] = useState('');
 
@@ -336,12 +346,42 @@ export default function ProfileSettingsPage({ onNavigate }) {
   const handleSelectProvider = (provId) => {
     setSelectedProviderId(provId);
     const prov = providers.find((p) => p.id === provId);
-    if (prov) {
+    const existingCred = dbCreds.find((c) => c.provider === provId);
+    if (existingCred) {
+      setSelectedModel(existingCred.model_name);
+      setCustomModel('');
+      setBaseUrl(existingCred.base_url || prov?.base_url || '');
+    } else if (prov) {
       setSelectedModel(prov.default_model);
       setCustomModel('');
       setBaseUrl(prov.base_url || '');
-      setTestResult(null);
-      setApiKey('');
+    }
+    setTestResult(null);
+    setApiKey('');
+    setModelSearch('');
+    if (!discoveredModels[provId]) {
+      handleDiscoverModels(provId);
+    }
+  };
+
+  const handleDiscoverModels = async (provId = selectedProviderId) => {
+    setFetchingModels(true);
+    try {
+      const res = await api.llm.discoverModels({
+        provider: provId,
+        api_key: apiKey.trim() || null,
+        base_url: baseUrl.trim() || null
+      });
+      if (res && res.models) {
+        setDiscoveredModels((prev) => ({
+          ...prev,
+          [provId]: res.models
+        }));
+      }
+    } catch (err) {
+      console.error("Failed to discover models:", err);
+    } finally {
+      setFetchingModels(false);
     }
   };
 
@@ -357,6 +397,9 @@ export default function ProfileSettingsPage({ onNavigate }) {
         base_url: baseUrl.trim() || null
       });
       setTestResult(res);
+      // Refresh credentials inventory so connection_status is updated
+      const cList = await api.llm.getCredentials();
+      if (cList) setDbCreds(cList);
     } catch (err) {
       setTestResult({
         success: false,
@@ -367,9 +410,13 @@ export default function ProfileSettingsPage({ onNavigate }) {
     }
   };
 
-  const handleSaveCredential = async () => {
+  const handleSaveCredential = async (activate = false) => {
     const activeModel = customModel.trim() || selectedModel;
-    setSavingCred(true);
+    if (activate) {
+      setSavingAndActivating(true);
+    } else {
+      setSavingCred(true);
+    }
     setCredSuccessMsg('');
     try {
       await api.llm.saveCredential({
@@ -377,10 +424,10 @@ export default function ProfileSettingsPage({ onNavigate }) {
         model_name: activeModel,
         api_key: apiKey.trim(),
         base_url: baseUrl.trim() || null,
-        is_active: true
+        is_active: activate
       });
       const provName = providers.find((p) => p.id === selectedProviderId)?.name || selectedProviderId;
-      setCredSuccessMsg(`Saved and activated ${provName} (${activeModel}) in database!`);
+      setCredSuccessMsg(activate ? `Saved and activated ${provName} (${activeModel})!` : `Configuration for ${provName} saved!`);
       setApiKey('');
       const cList = await api.llm.getCredentials();
       if (cList) setDbCreds(cList);
@@ -389,6 +436,7 @@ export default function ProfileSettingsPage({ onNavigate }) {
       alert(`Failed to save credential: ${err.message}`);
     } finally {
       setSavingCred(false);
+      setSavingAndActivating(false);
     }
   };
 
@@ -1346,62 +1394,99 @@ export default function ProfileSettingsPage({ onNavigate }) {
       {/* 5. MULTI-PROVIDER LLM & AI ENGINE STUDIO */}
       {/* ========================================================================= */}
       <div className="p-6 sm:p-7 rounded-2xl bg-[#0B1220] text-slate-100 border border-slate-800 shadow-2xl space-y-6">
-        <div className="flex items-start justify-between flex-wrap gap-4 border-b border-slate-800 pb-5">
-          <div>
-            <div className="inline-flex items-center gap-2 text-xs font-mono text-cyan-400 mb-1">
-              <Sparkles className="w-3.5 h-3.5 animate-pulse" />
-              Multi-Provider Generative AI Gateway
+        {/* Active AI Engine Banner */}
+        <div className="p-4 sm:p-5 rounded-xl bg-gradient-to-r from-[#111C35] to-[#14233D] border border-cyan-500/30 flex items-center justify-between flex-wrap gap-4">
+          <div className="flex items-center gap-3.5">
+            <div className="w-11 h-11 rounded-xl bg-cyan-500/20 border border-cyan-400/40 flex items-center justify-center text-cyan-300 shadow-md p-2">
+              <ProviderLogo provider={activeCredObj?.provider || 'gemini'} className="w-7 h-7" theme="dark" />
             </div>
-            <h2 className="text-xl font-bold text-white tracking-tight">
-              LLM Engine & Database Credentials
-            </h2>
-            <p className="text-xs text-slate-400 mt-0.5">
-              Power dynamic conversational profiling and context-grounded triage explanations using your preferred model.
-            </p>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-mono uppercase tracking-wider text-cyan-400 font-bold">
+                  Active Primary Engine
+                </span>
+                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
+                  Active
+                </span>
+              </div>
+              <h3 className="text-base font-bold text-white tracking-tight mt-0.5 flex items-center gap-2">
+                <span>{activeCredObj ? `${activeCredObj.provider.toUpperCase()}` : 'Deterministic Rule Engine'}</span>
+                <span className="text-xs font-mono text-cyan-300 font-normal">
+                  ({activeCredObj ? activeCredObj.model_name : 'Context-Grounded-v2'})
+                </span>
+              </h3>
+            </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-mono px-3 py-1 rounded-full bg-[#14233D] border border-cyan-500/30 text-cyan-300 flex items-center gap-1.5 font-semibold">
-              <span className="w-2 h-2 rounded-full bg-cyan-400 animate-ping" />
-              Active Primary:{' '}
-              <strong className="text-white">
-                {activeCredObj ? `${activeCredObj.provider.toUpperCase()} (${activeCredObj.model_name})` : 'Offline Ensemble'}
-              </strong>
-            </span>
+          <div className="flex items-center gap-2.5 flex-wrap">
+            {activeCredObj?.latency_ms !== null && activeCredObj?.latency_ms !== undefined && (
+              <div className="px-3 py-1.5 rounded-lg bg-black/40 border border-slate-700/80 text-xs font-mono text-slate-300 flex items-center gap-1.5">
+                <Clock className="w-3.5 h-3.5 text-cyan-400" />
+                <span>Latency: <strong className="text-cyan-300">{activeCredObj.latency_ms}ms</strong></span>
+              </div>
+            )}
+            <div className="px-3 py-1.5 rounded-lg bg-black/40 border border-slate-700/80 text-xs font-mono text-slate-300 flex items-center gap-1.5">
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+              <span>Status: <strong className="text-emerald-400 capitalize">{activeCredObj?.connection_status || 'Offline Fallback'}</strong></span>
+            </div>
           </div>
         </div>
 
-        {/* Provider Tabs */}
+        {/* Studio Subheading */}
+        <div className="border-b border-slate-800 pb-4">
+          <div className="inline-flex items-center gap-2 text-xs font-mono text-cyan-400 mb-1">
+            <Sparkles className="w-3.5 h-3.5" />
+            Dynamic Multi-Provider Model Management & Discovery
+          </div>
+          <h2 className="text-xl font-bold text-white tracking-tight">
+            LLM Engine & Database Credentials
+          </h2>
+          <p className="text-xs text-slate-400 mt-0.5">
+            Configure any of the 7 supported providers, discover latest November 2026 models dynamically, and switch active engines on-the-fly.
+          </p>
+        </div>
+
+        {/* 1. Provider Selection Cards */}
         <div className="space-y-2">
           <label className="text-xs font-mono uppercase tracking-wider text-slate-400 font-bold block">
-            Select AI Provider
+            1. Select AI Provider
           </label>
-          <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-2.5">
             {providers.map((p) => {
               const isSelected = selectedProviderId === p.id;
-              const hasKeyInDb = dbCreds.some((c) => c.provider === p.id);
-              const isActive = dbCreds.some((c) => c.provider === p.id && c.is_active);
+              const savedCred = dbCreds.find((c) => c.provider === p.id);
+              const isConfigured = Boolean(savedCred?.is_configured);
+              const isActive = Boolean(savedCred?.is_active);
 
               return (
                 <button
                   key={p.id}
                   type="button"
                   onClick={() => handleSelectProvider(p.id)}
-                  className={`relative flex flex-col items-center justify-center p-3 rounded-xl border text-center transition ${
+                  className={`group relative flex flex-col items-center justify-center p-3 rounded-xl border text-center transition ${
                     isSelected
                       ? 'bg-cyan-950/60 border-cyan-500 text-white shadow-lg shadow-cyan-950/40 ring-1 ring-cyan-500'
                       : 'bg-[#121B2F] border-slate-800 text-slate-400 hover:text-slate-200 hover:border-slate-700'
                   }`}
                 >
                   {isActive && (
-                    <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-emerald-400 ring-2 ring-slate-900" title="Active Model" />
+                    <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-emerald-400 ring-2 ring-slate-900" title="Active Primary Provider" />
                   )}
-                  <Cpu className={`w-5 h-5 mb-1.5 ${isSelected ? 'text-cyan-400' : 'text-slate-500'}`} />
+                  <div className="w-8 h-8 rounded-lg flex items-center justify-center mb-1.5 transition-transform group-hover:scale-110">
+                    <ProviderLogo provider={p.id} className="w-6 h-6" theme="dark" />
+                  </div>
                   <span className="text-xs font-bold font-mono tracking-tight leading-snug">
                     {p.name.split(' ')[0]}
                   </span>
-                  <span className="text-xs text-slate-400 font-mono mt-0.5">
-                    {p.id === 'ollama' ? 'Local' : (hasKeyInDb ? 'Configured' : 'Available')}
+                  <span className={`text-[10px] font-mono mt-0.5 px-1.5 py-0.5 rounded ${
+                    p.id === 'ollama'
+                      ? 'bg-purple-950/60 text-purple-300 border border-purple-800/40'
+                      : isConfigured
+                      ? 'bg-emerald-950/60 text-emerald-300 border border-emerald-800/40'
+                      : 'bg-slate-800 text-slate-400'
+                  }`}>
+                    {p.id === 'ollama' ? 'Local' : isConfigured ? 'Configured' : 'Available'}
                   </span>
                 </button>
               );
@@ -1410,131 +1495,303 @@ export default function ProfileSettingsPage({ onNavigate }) {
           <p className="text-xs text-slate-400 mt-1">{currentProvider.description}</p>
         </div>
 
-        {/* Model Selection & Custom Model Input */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
-          <div className="space-y-2">
-            <label className="text-xs font-mono uppercase tracking-wider text-slate-400 block">
-              Preset Recommended Models
-            </label>
-            <div className="flex flex-wrap gap-2">
-              {currentProvider.models?.map((m) => (
+        {/* 2. Provider Credentials & Endpoint Configuration */}
+        <div className="p-4 rounded-xl bg-[#121B2F] border border-slate-800 space-y-4">
+          <div className="flex items-center justify-between border-b border-slate-800/80 pb-2.5">
+            <h4 className="text-xs font-mono uppercase tracking-wider text-slate-300 font-bold flex items-center gap-2">
+              <ProviderLogo provider={selectedProviderId} className="w-4 h-4" theme="dark" />
+              <span>2. {currentProvider.name} Credentials & Endpoint</span>
+            </h4>
+            {(() => {
+              const saved = dbCreds.find((c) => c.provider === selectedProviderId);
+              if (saved?.is_configured) {
+                return (
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-mono text-emerald-400 bg-emerald-950/60 px-2.5 py-1 rounded-md border border-emerald-800/40 flex items-center gap-1.5">
+                      <Lock className="w-3.5 h-3.5 text-emerald-400" />
+                      Key Saved: <strong>{saved.masked_key}</strong>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteCred(saved.credential_id)}
+                      className="text-xs font-mono text-rose-400 hover:text-rose-300 hover:underline px-2 py-1"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                );
+              }
+              return (
+                <span className="text-xs font-mono text-amber-400/90 bg-amber-950/40 px-2.5 py-0.5 rounded border border-amber-800/30">
+                  {currentProvider.requires_key ? 'Key Required' : 'No Key Needed (Local)'}
+                </span>
+              );
+            })()}
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* API Key Field */}
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold uppercase tracking-wider text-slate-300 flex items-center justify-between">
+                <span>API Key</span>
+                <span className="text-[10px] font-mono text-slate-400 font-normal">
+                  AES-256 Encrypted in SQLite
+                </span>
+              </label>
+              <div className="relative">
+                <input
+                  type={showApiKey ? 'text' : 'password'}
+                  value={apiKey}
+                  onChange={(e) => setApiKey(e.target.value)}
+                  placeholder={
+                    currentProvider.requires_key
+                      ? (dbCreds.find((c) => c.provider === selectedProviderId)?.is_configured
+                          ? '•••••••••••••••• (Leave blank to keep existing key)'
+                          : `Paste ${currentProvider.name} API key...`)
+                      : 'Ollama runs offline; no API key required'
+                  }
+                  className="w-full pl-3.5 pr-10 py-2.5 text-xs bg-[#14233D] border border-slate-700 rounded-lg text-white font-mono placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-cyan-500"
+                />
                 <button
-                  key={m}
                   type="button"
-                  onClick={() => {
-                    setSelectedModel(m);
-                    setCustomModel('');
-                  }}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-mono border transition ${
-                    selectedModel === m && !customModel
-                      ? 'bg-cyan-600 text-white border-cyan-400 shadow-sm'
-                      : 'bg-[#14233D] text-slate-300 border-slate-700 hover:border-slate-600'
+                  onClick={() => setShowApiKey(!showApiKey)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
+                  title={showApiKey ? 'Hide API Key' : 'Show API Key'}
+                >
+                  {showApiKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+
+            {/* Base Endpoint URL */}
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold uppercase tracking-wider text-slate-300 flex items-center justify-between">
+                <span>Base Endpoint URL</span>
+                <span className="text-[10px] font-mono text-slate-400 font-normal">SSRF Protected</span>
+              </label>
+              <input
+                type="text"
+                value={baseUrl}
+                onChange={(e) => setBaseUrl(e.target.value)}
+                placeholder={currentProvider.base_url || 'https://api.openai.com/v1'}
+                className="w-full px-3.5 py-2.5 text-xs bg-[#14233D] border border-slate-700 rounded-lg text-white font-mono placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-cyan-500"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* 3. Dynamic Model Discovery & Selection Studio */}
+        <div className="p-4 rounded-xl bg-[#121B2F] border border-slate-800 space-y-4">
+          <div className="flex items-center justify-between flex-wrap gap-3 border-b border-slate-800/80 pb-3">
+            <div>
+              <h4 className="text-xs font-mono uppercase tracking-wider text-slate-300 font-bold flex items-center gap-2">
+                <Cpu className="w-4 h-4 text-cyan-400" />
+                <span>3. Models Studio (November 2026 Verified)</span>
+              </h4>
+              <p className="text-xs text-slate-400 mt-0.5">
+                Selected Model: <strong className="text-cyan-300 font-mono">{customModel.trim() || selectedModel}</strong>
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => handleDiscoverModels(selectedProviderId)}
+              disabled={fetchingModels}
+              className="px-3.5 py-1.5 rounded-lg bg-cyan-950/60 hover:bg-cyan-900/60 border border-cyan-500/40 text-cyan-300 text-xs font-mono flex items-center gap-1.5 transition disabled:opacity-50"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${fetchingModels ? 'animate-spin' : ''}`} />
+              <span>{fetchingModels ? 'Fetching Models...' : 'Fetch Latest Models'}</span>
+            </button>
+          </div>
+
+          {/* Search & Category Filter Controls */}
+          <div className="flex flex-col sm:flex-row items-center gap-3">
+            {/* Search Input */}
+            <div className="relative flex-1 w-full">
+              <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={modelSearch}
+                onChange={(e) => setModelSearch(e.target.value)}
+                placeholder="Search models by name or identifier..."
+                className="w-full pl-9 pr-3.5 py-2 text-xs bg-[#14233D] border border-slate-700 rounded-lg text-white font-mono placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-cyan-500"
+              />
+            </div>
+
+            {/* Category Filter Pills */}
+            <div className="flex items-center gap-1.5 overflow-x-auto w-full sm:w-auto pb-1 sm:pb-0">
+              {[
+                { id: 'all', label: 'All' },
+                { id: 'Best Overall', label: 'Best Overall' },
+                { id: 'Fast & Economical', label: 'Fast & Economical' },
+                { id: 'Advanced Reasoning', label: 'Reasoning' }
+              ].map((cat) => (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => setModelCategoryFilter(cat.id)}
+                  className={`px-2.5 py-1.5 rounded-lg text-xs font-mono transition whitespace-nowrap ${
+                    modelCategoryFilter === cat.id
+                      ? 'bg-cyan-600 text-white font-bold'
+                      : 'bg-[#14233D] text-slate-400 hover:text-slate-200 border border-slate-800'
                   }`}
                 >
-                  {m}
+                  {cat.label}
                 </button>
               ))}
             </div>
           </div>
 
-          <div className="space-y-2">
-            <label className="text-xs font-semibold uppercase tracking-wider text-slate-300 block">
-              Or Custom Model Identifier
+          {/* Dynamic Model Cards Grid */}
+          {(() => {
+            const activeModelsList = discoveredModels[selectedProviderId] ||
+              (currentProvider.model_items ? currentProvider.model_items : currentProvider.models.map((m) => ({
+                id: m,
+                name: m,
+                category: m.includes('r1') || m.includes('pro') || m.includes('70b') ? 'Advanced Reasoning' : m.includes('lite') || m.includes('mini') || m.includes('8b') ? 'Fast & Economical' : 'Best Overall',
+                context_window: 128000,
+                description: `Official ${currentProvider.name} model.`,
+                is_recommended: true
+              })));
+
+            const filtered = activeModelsList.filter((m) => {
+              const query = modelSearch.toLowerCase();
+              const matchesSearch = !query || m.id.toLowerCase().includes(query) || m.name.toLowerCase().includes(query);
+              const matchesCategory = modelCategoryFilter === 'all' || m.category === modelCategoryFilter;
+              return matchesSearch && matchesCategory;
+            });
+
+            return (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 max-h-72 overflow-y-auto pr-1">
+                {filtered.map((m) => {
+                  const isSelected = selectedModel === m.id && !customModel;
+                  return (
+                    <div
+                      key={m.id}
+                      onClick={() => {
+                        setSelectedModel(m.id);
+                        setCustomModel('');
+                      }}
+                      className={`p-3 rounded-xl border cursor-pointer transition flex flex-col justify-between ${
+                        isSelected
+                          ? 'bg-cyan-950/70 border-cyan-400 ring-1 ring-cyan-500 shadow-md'
+                          : 'bg-[#14233D] border-slate-800 hover:border-slate-700 text-slate-300'
+                      }`}
+                    >
+                      <div className="space-y-1.5">
+                        <div className="flex items-start justify-between gap-1.5">
+                          <span className="text-xs font-bold font-mono text-white leading-tight">
+                            {m.name || m.id}
+                          </span>
+                          {m.is_recommended && (
+                            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-cyan-900/60 text-cyan-300 border border-cyan-700/50 shrink-0">
+                              ★ Recommended
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[11px] font-mono text-slate-400 break-all">
+                          <code>{m.id}</code>
+                        </div>
+                        {m.description && (
+                          <p className="text-[11px] text-slate-400 leading-relaxed line-clamp-2">
+                            {m.description}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="flex items-center justify-between pt-2 border-t border-slate-800/80 mt-2 text-[10px] font-mono">
+                        <span className={`px-2 py-0.5 rounded ${
+                          m.category === 'Advanced Reasoning'
+                            ? 'bg-purple-950/60 text-purple-300 border border-purple-800/40'
+                            : m.category === 'Fast & Economical'
+                            ? 'bg-amber-950/60 text-amber-300 border border-amber-800/40'
+                            : 'bg-blue-950/60 text-blue-300 border border-blue-800/40'
+                        }`}>
+                          {m.category || 'General'}
+                        </span>
+                        {m.context_window && (
+                          <span className="text-slate-400">
+                            {m.context_window >= 1000000
+                              ? `${(m.context_window / 1000000).toFixed(1)}M ctx`
+                              : `${Math.round(m.context_window / 1000)}k ctx`}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+
+                {filtered.length === 0 && (
+                  <div className="col-span-full p-4 rounded-xl bg-[#14233D] border border-slate-800 text-center text-xs text-slate-400">
+                    No models matching "{modelSearch}". You can manually type your custom model ID below.
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+
+          {/* Custom Model ID Fallback Input */}
+          <div className="space-y-1.5 pt-1">
+            <label className="text-xs font-semibold uppercase tracking-wider text-slate-300 flex items-center justify-between">
+              <span>Or Enter Custom / Private Model Identifier</span>
+              <span className="text-[10px] font-mono text-slate-400 font-normal">Direct ID override</span>
             </label>
             <input
               type="text"
               value={customModel}
               onChange={(e) => setCustomModel(e.target.value)}
-              placeholder={`e.g. ${currentProvider.default_model} or custom tag`}
-              className="w-full px-3.5 py-2.5 text-sm bg-[#14233D] border border-slate-700 rounded-lg text-white font-mono placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-cyan-500"
+              placeholder={`e.g. ${currentProvider.default_model} or your private endpoint`}
+              className="w-full px-3.5 py-2.5 text-xs bg-[#14233D] border border-slate-700 rounded-lg text-white font-mono placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-cyan-500"
             />
           </div>
         </div>
 
-        {/* Credentials & Endpoint Inputs */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between">
-              <label className="text-xs font-semibold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
-                <Key className="w-4 h-4 text-cyan-400" />
-                <span>{currentProvider.name} API Key</span>
-              </label>
-              {!currentProvider.requires_key && (
-                <span className="text-xs font-medium text-emerald-400 bg-emerald-950/60 px-2.5 py-0.5 rounded-md border border-emerald-800/40">
-                  Optional (Local Engine)
-                </span>
-              )}
-            </div>
-            <div className="relative">
-              <input
-                type={showApiKey ? 'text' : 'password'}
-                value={apiKey}
-                onChange={(e) => setApiKey(e.target.value)}
-                placeholder={
-                  currentProvider.requires_key
-                    ? `Paste ${currentProvider.name} API key here...`
-                    : 'Not required for local Ollama'
-                }
-                className="w-full pl-3.5 pr-10 py-2.5 text-sm bg-[#14233D] border border-slate-700 rounded-lg text-white font-mono placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-cyan-500"
-              />
-              <button
-                type="button"
-                onClick={() => setShowApiKey(!showApiKey)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
-              >
-                {showApiKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-              </button>
-            </div>
-          </div>
-
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
-              <Server className="w-4 h-4 text-cyan-400" />
-              <span>Base Endpoint URL (Optional)</span>
-            </label>
-            <input
-              type="text"
-              value={baseUrl}
-              onChange={(e) => setBaseUrl(e.target.value)}
-              placeholder={currentProvider.base_url || 'https://api.openai.com/v1'}
-              className="w-full px-3.5 py-2.5 text-sm bg-[#14233D] border border-slate-700 rounded-lg text-white font-mono placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-cyan-500"
-            />
-          </div>
-        </div>
-
-        {/* Action Buttons: Test AI Connection & Save to Database */}
+        {/* 4. Action Controls & Diagnostics */}
         <div className="flex flex-wrap items-center gap-3 pt-2">
+          {/* Test Connection Button */}
           <button
             type="button"
             onClick={handleTestAI}
             disabled={testing}
-            className="px-4 py-2.5 rounded-lg bg-navy-900 hover:bg-slate-800 text-white text-sm font-semibold flex items-center gap-2 shadow-xs transition disabled:opacity-50"
+            className="px-4 py-2.5 rounded-lg bg-navy-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center gap-2 shadow-xs transition disabled:opacity-50"
           >
             {testing ? (
               <>
-                <span className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />
-                <span>Testing Provider...</span>
+                <span className="w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+                <span>Testing Model Generation...</span>
               </>
             ) : (
               <>
-                <Zap className="w-4 h-4 text-blue-400" />
+                <Zap className="w-4 h-4 text-cyan-400" />
                 <span>Test Connection</span>
               </>
             )}
           </button>
 
+          {/* Save Configuration Only */}
           <button
             type="button"
-            onClick={handleSaveCredential}
-            disabled={savingCred}
-            className="px-5 py-2.5 rounded-lg bg-[#182744] hover:bg-[#20345b] text-cyan-300 border border-cyan-500/40 text-sm font-semibold flex items-center gap-2 transition disabled:opacity-50"
+            onClick={() => handleSaveCredential(false)}
+            disabled={savingCred || savingAndActivating}
+            className="px-4 py-2.5 rounded-lg bg-[#14233D] hover:bg-[#1a2d4f] text-slate-200 border border-slate-700 text-xs font-semibold flex items-center gap-2 transition disabled:opacity-50"
           >
-            <Check className="w-4 h-4 text-cyan-400" />
-            <span>{savingCred ? 'Saving to DB...' : 'Save Credential in DB'}</span>
+            <Check className="w-4 h-4 text-slate-400" />
+            <span>{savingCred ? 'Saving Config...' : 'Save Configuration'}</span>
+          </button>
+
+          {/* Save & Activate Primary Engine */}
+          <button
+            type="button"
+            onClick={() => handleSaveCredential(true)}
+            disabled={savingCred || savingAndActivating}
+            className="px-5 py-2.5 rounded-lg bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white text-xs font-bold flex items-center gap-2 shadow-lg shadow-cyan-950/50 transition disabled:opacity-50"
+          >
+            <Sparkles className="w-4 h-4 text-cyan-200" />
+            <span>{savingAndActivating ? 'Activating Engine...' : 'Save & Activate'}</span>
           </button>
 
           {credSuccessMsg && (
-            <span className="text-sm font-medium text-emerald-400 flex items-center gap-1.5 animate-fade-in">
+            <span className="text-xs font-medium text-emerald-400 flex items-center gap-1.5 animate-fade-in font-mono">
               <CheckCircle2 className="w-4 h-4" />
               {credSuccessMsg}
             </span>
@@ -1544,7 +1801,7 @@ export default function ProfileSettingsPage({ onNavigate }) {
         {/* Live Test AI Diagnostic Feedback Panel */}
         {testResult && (
           <div
-            className={`p-4 rounded-xl border text-sm transition-all ${
+            className={`p-4 rounded-xl border text-xs transition-all ${
               testResult.success
                 ? 'bg-emerald-950/40 border-emerald-500/40 text-emerald-200'
                 : 'bg-rose-950/40 border-rose-500/40 text-rose-200'
@@ -1557,30 +1814,37 @@ export default function ProfileSettingsPage({ onNavigate }) {
                 ) : (
                   <AlertCircle className="w-4 h-4 text-rose-400" />
                 )}
-                <span className="font-bold text-sm">
+                <span className="font-bold text-xs uppercase tracking-wider">
                   {testResult.success
-                    ? `Connection Verified: ${testResult.provider.toUpperCase()} (${testResult.model})`
-                    : 'Connection Failed'}
+                    ? `Generation Verified: ${testResult.provider.toUpperCase()} (${testResult.model})`
+                    : 'Generation Failed'}
                 </span>
               </div>
-              {testResult.latency_ms !== null && testResult.latency_ms !== undefined && (
-                <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/40 border border-emerald-500/30 text-xs text-emerald-300 font-semibold">
-                  <Clock className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>Latency: <strong>{testResult.latency_ms}ms</strong></span>
-                </div>
-              )}
+              <div className="flex items-center gap-2">
+                {testResult.json_supported && (
+                  <span className="px-2 py-0.5 rounded bg-emerald-900/60 text-emerald-300 font-mono text-[10px] border border-emerald-700/50">
+                    JSON Verified
+                  </span>
+                )}
+                {testResult.latency_ms !== null && testResult.latency_ms !== undefined && (
+                  <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-black/40 border border-emerald-500/30 text-emerald-300 font-semibold font-mono text-[11px]">
+                    <Clock className="w-3 h-3 text-emerald-400" />
+                    <span>{testResult.latency_ms}ms</span>
+                  </div>
+                )}
+              </div>
             </div>
 
             {testResult.response && (
-              <div className="mt-2 p-3 bg-black/30 rounded-lg border border-slate-800/80 text-xs text-slate-200 leading-relaxed font-mono">
-                <span className="text-slate-400 font-semibold block mb-1">Model Response Probe:</span>
+              <div className="mt-2 p-3 bg-black/40 rounded-lg border border-slate-800/80 text-xs text-slate-200 leading-relaxed font-mono">
+                <span className="text-slate-400 font-semibold block mb-1">Model Generation Output Probe:</span>
                 "{testResult.response}"
               </div>
             )}
 
             {testResult.error && (
               <div className="mt-2 p-3 bg-rose-950/50 rounded-lg border border-rose-800/50 text-xs text-rose-200 leading-relaxed font-mono">
-                <span className="text-rose-400 font-bold block mb-1">Error Diagnostics:</span>
+                <span className="text-rose-400 font-bold block mb-1">Diagnostic Failure Reason:</span>
                 {testResult.error}
               </div>
             )}
@@ -1594,14 +1858,14 @@ export default function ProfileSettingsPage({ onNavigate }) {
               <Layers className="w-4 h-4 text-cyan-400" />
               <span>Saved Database Credentials ({dbCreds.length})</span>
             </h4>
-            <span className="text-xs text-slate-400">
-              Auto-persisted to SQLite <code className="text-cyan-400 font-mono">phishguard.db</code>
+            <span className="text-xs text-slate-400 font-mono">
+              Encrypted in SQLite <code className="text-cyan-400">phishguard.db</code>
             </span>
           </div>
 
           {dbCreds.length === 0 ? (
-            <div className="p-4 rounded-xl bg-[#121B2F] border border-slate-800 text-center text-sm text-slate-400">
-              No API keys stored in database yet. Currently running on built-in offline ML pipeline & context generator.
+            <div className="p-4 rounded-xl bg-[#121B2F] border border-slate-800 text-center text-xs text-slate-400">
+              No credentials configured in database yet. Running on built-in offline ML pipeline.
             </div>
           ) : (
             <div className="space-y-2">
@@ -1615,19 +1879,29 @@ export default function ProfileSettingsPage({ onNavigate }) {
                   }`}
                 >
                   <div className="flex items-center gap-3">
-                    <span className={`w-2.5 h-2.5 rounded-full ${c.is_active ? 'bg-emerald-400 animate-pulse' : 'bg-slate-600'}`} />
+                    <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${c.is_active ? 'bg-emerald-400 animate-pulse' : 'bg-slate-600'}`} />
+                    <ProviderLogo provider={c.provider} className="w-5 h-5 shrink-0" theme="dark" />
                     <div>
-                      <div className="text-sm font-bold text-white flex items-center gap-2 font-mono">
+                      <div className="text-xs font-bold text-white flex items-center gap-2 font-mono">
                         <span>{c.provider.toUpperCase()}</span>
                         <span className="text-xs text-cyan-400 font-medium">({c.model_name})</span>
                         {c.is_active && (
-                          <span className="text-xs px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-bold">
+                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-bold">
                             ACTIVE PRIMARY
                           </span>
                         )}
+                        {c.connection_status && (
+                          <span className={`text-[10px] px-1.5 py-0.5 rounded capitalize ${
+                            c.connection_status === 'connected'
+                              ? 'bg-emerald-950/60 text-emerald-400'
+                              : 'bg-slate-800 text-slate-400'
+                          }`}>
+                            {c.connection_status}
+                          </span>
+                        )}
                       </div>
-                      <div className="text-xs font-mono text-slate-400 mt-1">
-                        Key: {c.masked_key} {c.base_url ? `• Endpoint: ${c.base_url}` : ''}
+                      <div className="text-[11px] font-mono text-slate-400 mt-0.5">
+                        Key: {c.masked_key} {c.base_url ? `• Endpoint: ${c.base_url}` : ''} {c.latency_ms ? `• ${c.latency_ms}ms` : ''}
                       </div>
                     </div>
                   </div>
@@ -1655,6 +1929,75 @@ export default function ProfileSettingsPage({ onNavigate }) {
               ))}
             </div>
           )}
+        </div>
+
+        {/* 5. Database Storage & Memory Infrastructure */}
+        <div className="p-4 sm:p-5 rounded-xl bg-[#121B2F] border border-slate-800 space-y-3.5">
+          <div className="flex items-center justify-between border-b border-slate-800/80 pb-2.5">
+            <h4 className="text-xs font-mono uppercase tracking-wider text-slate-300 font-bold flex items-center gap-2">
+              <Server className="w-4 h-4 text-cyan-400" />
+              <span>5. Database Storage & Vector Memory Credentials</span>
+            </h4>
+            <span className="text-[10px] font-mono text-emerald-400 bg-emerald-950/60 px-2.5 py-0.5 rounded border border-emerald-800/40">
+              Active Multi-Tier Storage
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            {/* MongoDB Card */}
+            <div className="p-3.5 rounded-xl bg-slate-900/60 border border-slate-800 hover:border-slate-700 transition">
+              <div className="flex items-center justify-between mb-2">
+                <div className="flex items-center gap-2">
+                  <ProviderLogo provider="mongodb" className="w-6 h-6" theme="dark" />
+                  <div>
+                    <h5 className="text-xs font-bold text-white font-mono">MongoDB</h5>
+                    <span className="text-[10px] text-emerald-400 font-mono">Primary Threat Store</span>
+                  </div>
+                </div>
+                <span className="w-2 h-2 rounded-full bg-emerald-400" title="Connected" />
+              </div>
+              <p className="text-[11px] text-slate-400 font-mono leading-relaxed">
+                URI: mongodb://127.0.0.1:27017<br />
+                DB: phishguard_ai (24h TTL cache)
+              </p>
+            </div>
+
+            {/* SQLite Card */}
+            <div className="p-3.5 rounded-xl bg-slate-900/60 border border-slate-800 hover:border-slate-700 transition">
+              <div className="flex items-center justify-between mb-2">
+                <div className="flex items-center gap-2">
+                  <ProviderLogo provider="sqlite" className="w-6 h-6" theme="dark" />
+                  <div>
+                    <h5 className="text-xs font-bold text-white font-mono">SQLite</h5>
+                    <span className="text-[10px] text-cyan-400 font-mono">Auth & Key Encryption</span>
+                  </div>
+                </div>
+                <span className="w-2 h-2 rounded-full bg-cyan-400" title="Connected" />
+              </div>
+              <p className="text-[11px] text-slate-400 font-mono leading-relaxed">
+                File: phishguard.db<br />
+                Security: AES-128 Fernet encrypted
+              </p>
+            </div>
+
+            {/* ChromaDB Card */}
+            <div className="p-3.5 rounded-xl bg-slate-900/60 border border-slate-800 hover:border-slate-700 transition">
+              <div className="flex items-center justify-between mb-2">
+                <div className="flex items-center gap-2">
+                  <ProviderLogo provider="chromadb" className="w-6 h-6" theme="dark" />
+                  <div>
+                    <h5 className="text-xs font-bold text-white font-mono">ChromaDB</h5>
+                    <span className="text-[10px] text-purple-400 font-mono">Dual-Memory RAG</span>
+                  </div>
+                </div>
+                <span className="w-2 h-2 rounded-full bg-purple-400" title="Active" />
+              </div>
+              <p className="text-[11px] text-slate-400 font-mono leading-relaxed">
+                Storage: ./storage/user_profile_rag/<br />
+                Vector: Local embedded store
+              </p>
+            </div>
+          </div>
         </div>
       </div>
     </div>

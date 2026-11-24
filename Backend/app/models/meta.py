@@ -1,4 +1,5 @@
 import uuid
+from typing import Optional, List, Dict, Any
 from datetime import datetime
 from sqlalchemy import Column, String, Text, DateTime, ForeignKey, Integer, Boolean, JSON
 from sqlalchemy.orm import relationship
@@ -72,11 +73,24 @@ class LLMCredential(Base):
     __tablename__ = "llm_credentials"
 
     credential_id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    provider = Column(String(50), nullable=False, index=True)  # gemini, groq, openrouter, claude, openai, ollama, huggingface
+    provider = Column(String(50), nullable=False, unique=True, index=True)  # gemini, groq, openrouter, claude, openai, ollama, huggingface
     model_name = Column(String(100), nullable=False)
-    api_key = Column(String(500), nullable=True)
+    api_key = Column(String(500), nullable=True)  # Retained for backwards schema compatibility
+    encrypted_api_key = Column(Text, nullable=True)
     base_url = Column(String(255), nullable=True)
-    is_active = Column(Boolean, default=True, index=True)
+    is_active = Column(Boolean, default=False, index=True)
+    connection_status = Column(String(50), default="untested")  # connected, failed, untested
+    last_tested_at = Column(DateTime, nullable=True)
+    latency_ms = Column(Integer, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    @property
+    def decrypted_key(self) -> Optional[str]:
+        from app.services.crypto_service import decrypt_key
+        if self.encrypted_api_key:
+            return decrypt_key(self.encrypted_api_key)
+        if self.api_key:
+            return decrypt_key(self.api_key)
+        return None
 

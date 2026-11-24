@@ -194,13 +194,16 @@ class RiskEngine:
 
             personalized_score = round(max(5.0, min(99.0, personalized_score)), 1)
 
-        # Set overall_score to personalized_score if profile exists, else base_score
-        overall_score = personalized_score if user_profile else base_score
+        # Bug fix (PROJECT_MEMORY.md §4/§10/§18):
+        # Personalization MUST NOT alter the objective Bayesian threat score.
+        # overall_score always equals base_score (the pure ML/Bayesian composite).
+        # personalized_score is kept as an auxiliary display field only.
+        overall_score = base_score
 
-        # Recalibrate severity for overall score
-        if overall_score >= 75.0:
+        # Severity derived from the objective base_score only
+        if base_score >= 75.0:
             final_severity = "High Risk"
-        elif overall_score >= 40.0:
+        elif base_score >= 40.0:
             final_severity = "Medium Risk"
         else:
             final_severity = "Low Risk"

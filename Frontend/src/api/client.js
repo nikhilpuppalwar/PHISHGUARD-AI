@@ -111,6 +111,7 @@ export const api = {
     activateCredential: (id) => request(`/llm/credentials/${id}/activate`, { method: 'PUT' }),
     deleteCredential: (id) => request(`/llm/credentials/${id}`, { method: 'DELETE' }),
     testConnection: (data) => request('/llm/test', { method: 'POST', body: JSON.stringify(data) }),
+    discoverModels: (data) => request('/llm/models/discover', { method: 'POST', body: JSON.stringify(data) }),
   },
 };
 

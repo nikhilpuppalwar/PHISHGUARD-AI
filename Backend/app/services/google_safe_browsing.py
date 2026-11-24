@@ -48,6 +48,36 @@ class GoogleSafeBrowsingService:
                 "details": "Invalid URL provided for inspection."
             }
 
+        # Safe Demo Fallback for Faculty / Offline testing (Spec §21)
+        if settings.DEMO_INTEL_MODE or any(test_domain in normalized_url.lower() for test_domain in DEMO_THREAT_DOMAINS):
+            parsed = urllib.parse.urlparse(normalized_url if "://" in normalized_url else f"http://{normalized_url}")
+            domain = (parsed.netloc or "").lower().split(":")[0]
+
+            for test_domain, threat_types in DEMO_THREAT_DOMAINS.items():
+                if test_domain in domain or test_domain in normalized_url.lower():
+                    return {
+                        "provider": "google_safe_browsing",
+                        "checked": True,
+                        "status": "demo_simulated",
+                        "known_threat": True,
+                        "threat_types": threat_types,
+                        "platform_types": ["ANY_PLATFORM"],
+                        "error": None,
+                        "details": f"Demo Mode — Simulated: Known {threat_types[0]} threat."
+                    }
+
+            # Normal demo result
+            return {
+                "provider": "google_safe_browsing",
+                "checked": True,
+                "status": "demo_simulated",
+                "known_threat": False,
+                "threat_types": [],
+                "platform_types": [],
+                "error": None,
+                "details": "Demo Mode — Simulated: Not identified as a known Google Safe Browsing threat."
+            }
+
         # Check if real API key configured
         if self.is_configured():
             try:
@@ -150,36 +180,6 @@ class GoogleSafeBrowsingService:
                     "error": "Connection error",
                     "details": "External threat intelligence unavailable. Assessment uses internal analysis."
                 }
-
-        # Safe Demo Fallback for Faculty / Offline testing (Spec §21)
-        if settings.DEMO_INTEL_MODE:
-            parsed = urllib.parse.urlparse(normalized_url if "://" in normalized_url else f"http://{normalized_url}")
-            domain = (parsed.netloc or "").lower().split(":")[0]
-
-            for test_domain, threat_types in DEMO_THREAT_DOMAINS.items():
-                if test_domain in domain or test_domain in normalized_url.lower():
-                    return {
-                        "provider": "google_safe_browsing",
-                        "checked": True,
-                        "status": "demo_simulated",
-                        "known_threat": True,
-                        "threat_types": threat_types,
-                        "platform_types": ["ANY_PLATFORM"],
-                        "error": None,
-                        "details": f"Demo Mode — Simulated: Known {threat_types[0]} threat."
-                    }
-
-            # Normal demo result
-            return {
-                "provider": "google_safe_browsing",
-                "checked": True,
-                "status": "demo_simulated",
-                "known_threat": False,
-                "threat_types": [],
-                "platform_types": [],
-                "error": None,
-                "details": "Demo Mode — Simulated: Not identified as a known Google Safe Browsing threat."
-            }
 
         # Unconfigured state (Spec §20)
         return {

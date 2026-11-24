@@ -198,10 +198,46 @@ class SenderAgent:
             display_name = (match.group(1) or "").strip().strip('"\'')
             email_addr = match.group(2) or ""
 
+        # Bare-address fallback: only accept it if it looks like a real email
+        _VALID_EMAIL_RE = re.compile(r"^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+$")
         if not email_addr and "@" in sender_clean:
-            email_addr = sender_clean
+            candidate = sender_clean.strip()
+            if _VALID_EMAIL_RE.match(candidate):
+                email_addr = candidate
 
         domain = email_addr.split("@")[-1].lower() if "@" in email_addr else ""
+
+        # --- Bug fix: Malformed RFC 5322 sender detection ---
+        # If the sender string is non-empty but no valid email could be extracted
+        # (neither angle-bracket form nor bare @ produced a parseable address),
+        # the header is structurally malformed — flag it rather than silently scoring clean.
+        if sender_clean and not email_addr:
+            return {
+                "agent_type": "sender",
+                "agent": "sender",
+                "status": "malformed_header",
+                "risk_score": 65.0,
+                "model_probability": 0.65,
+                "indicators": ["Malformed sender header: non-compliant RFC 5322 syntax"],
+                "evidence": [{
+                    "indicator": "malformed_sender",
+                    "severity": "HIGH",
+                    "evidence": (
+                        f"Sender string '{sender_clean[:60]}' does not conform to "
+                        "RFC 5322 format — no extractable email address found."
+                    )
+                }],
+                "sender_email": None,
+                "sender_domain": None,
+                "display_name": sender_clean,
+                "auth_headers": auth_headers,
+                "summary": (
+                    f"Sender '{sender_clean[:40]}': Non-RFC 5322 compliant header detected. "
+                    "Cannot verify sender identity."
+                ),
+                "model_name": self.algorithm
+            }
+        # --- End malformed RFC fix ---
 
         features = self._extract_sender_features(sender, raw_text)
         prob_phish = float(self.model.predict_proba(features)[0][1])
