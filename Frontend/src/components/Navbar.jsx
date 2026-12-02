@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { ALL_NAV_ITEMS } from '../navigation';
+import logoMark from '../assets/logo-mark.png';
 
 export default function Navbar({
   onNavigate,
@@ -108,9 +109,7 @@ export default function Navbar({
             className="flex items-center gap-2.5 cursor-pointer select-none"
             onClick={() => handleNavClick(user ? 'dashboard' : 'landing')}
           >
-            <div className="w-8 h-8 rounded-lg bg-navy-900 flex items-center justify-center text-white shrink-0 shadow-xs">
-              <span className="material-symbols-outlined text-[20px]">security</span>
-            </div>
+            <img src={logoMark} alt="PhishGuard AI Logo" className="w-9 h-9 object-contain shrink-0" />
             <div className="flex items-center gap-2">
               <span className="text-base sm:text-lg font-bold tracking-tight text-slate-900">
                 PhishGuard <span className="text-blue-600">AI</span>

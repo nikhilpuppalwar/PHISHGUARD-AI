@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { validateEmail, getFriendlyErrorMessage } from '../utils/authValidation';
 import aiVisualization from '../assets/ai_visualization.png';
+import logoMark from '../assets/logo-mark.png';
 
 export default function LoginPage({ onNavigate, redirectMessage, targetScreen }) {
   const { login } = useAuth();
@@ -80,9 +81,7 @@ export default function LoginPage({ onNavigate, redirectMessage, targetScreen })
               className="lg:hidden flex items-center gap-2 cursor-pointer select-none mb-4"
               onClick={() => onNavigate('landing')}
             >
-              <div className="w-7 h-7 rounded-md bg-navy-900 flex items-center justify-center text-white">
-                <span className="material-symbols-outlined text-[18px]">security</span>
-              </div>
+              <img src={logoMark} alt="PhishGuard AI Logo" className="w-8 h-8 object-contain shrink-0" />
               <span className="text-base font-bold tracking-tight text-slate-900">
                 PhishGuard <span className="text-blue-600">AI</span>
               </span>
@@ -272,8 +271,8 @@ export default function LoginPage({ onNavigate, redirectMessage, targetScreen })
               className="flex items-center space-x-2.5 cursor-pointer select-none"
               onClick={() => onNavigate('landing')}
             >
-              <div className="w-8 h-8 rounded-md bg-blue-600 flex items-center justify-center text-white shadow-xs">
-                <span className="material-symbols-outlined text-[20px]">security</span>
+              <div className="w-9 h-9 rounded-lg bg-white flex items-center justify-center p-1 shrink-0 shadow-xs">
+                <img src={logoMark} alt="PhishGuard AI Logo" className="w-full h-full object-contain" />
               </div>
               <span className="text-xl font-bold tracking-tight text-white flex items-center gap-1">
                 PhishGuard <span className="text-blue-400">AI</span>
